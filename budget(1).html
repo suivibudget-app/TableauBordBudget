@@ -110,10 +110,15 @@ select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--
 .pk input{flex:1}
 .pkb{flex:1;display:flex;align-items:center;gap:12px;justify-content:flex-start;padding:10px 14px;font-size:16px}
 .code{font-size:26px;font-weight:800;letter-spacing:3px;text-align:center;margin:6px 0;color:var(--c1)}
+.rfb{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:20;width:40px;height:40px;border-radius:50%;border:0;background:var(--card);color:var(--c1);box-shadow:var(--sh);font-size:22px;line-height:1;cursor:pointer}
+.rfb.spin{animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.quit{margin-right:52px}
 </style>
 </head>
 <body>
 <div class="w"><div id="app"></div></div>
+<button id="rfb" class="rfb" onclick="refreshAll()" aria-label="Actualiser" title="Actualiser" style="display:none">↻</button>
 <nav id="nav"></nav>
 <script>
 var S=null,tab='ensemble';
@@ -190,7 +195,7 @@ function vAnalyse(){var k=calc();
  if(taux>50)msg+=' Les charges dépassent 50 % du salaire, c’est un point à surveiller.';
  return h+'<div class="card tip '+cls+'">'+msg+'</div>'}
 
-function go(t){tab=t;render();window.scrollTo(0,0)}
+function go(t){ivM='';tab=t;render();window.scrollTo(0,0)}
 function hue(n){var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))%360;return h}
 function ico(n){n=n.toLowerCase();var m=[['loyer','🏠'],['internet','📶'],['élec','💡'],['elec','💡'],['assur','🛡️'],['tél','📱'],['netflix','🎬'],['sport','🏋️'],['ps plus','🎮'],['playstation','🎮'],['vacan','✈️'],['imprév','🛟'],['course','🛒'],['eau','💧']];for(var i=0;i<m.length;i++)if(n.indexOf(m[i][0])>-1)return m[i][1];return '🧾'}
 function icb(n){return '<span class="ic" style="background:hsl('+hue(n)+' 75% 55% / .18)">'+ico(n)+'</span>'}
@@ -209,18 +214,18 @@ function vEnsemble(){var k=calc(),tot=Math.max(S.salaire,k.cP+k.p+k.e,1),a=0,st=
  items.slice(0,6).forEach(function(i){h+='<div class="row">'+icb(i.nom)+'<div class="rt"><b>'+esc(i.nom)+'</b><div class="mut">Le '+i.j+' du mois</div></div><div class="ra"><b>'+fmt(i.m)+'</b><br><span class="pill'+(i.n<=3?' soon':'')+'">'+(i.n===0?'Aujourd’hui':i.n===1?'Demain':'J-'+i.n)+'</span></div></div>'});
  return h+'</div>'}
 TABS=[['ensemble','🏠','Ensemble'],['commun','👥','Communes'],['perso','👤','Perso'],['epargne','🐷','Épargne'],['analyse','📊','Analyse']];
-function render(){if(mode==='pick'){document.getElementById('nav').style.display='none';document.getElementById('app').innerHTML=vPick();return}document.getElementById('nav').style.display='';var v={ensemble:vEnsemble,commun:vCommun,perso:vPerso,depenses:vDepenses,epargne:vEpargne,analyse:vAnalyse}[tab];
+function render(){if(mode==='acct'&&S&&!S.me){S.me=genCodeN(8);persist()}var rf=document.getElementById('rfb');if(rf)rf.style.display=mode==='pick'?'none':'block';if(mode==='pick'){document.getElementById('nav').style.display='none';document.getElementById('app').innerHTML=vPick();return}document.getElementById('nav').style.display='';var v={ensemble:vEnsemble,commun:vCommun,perso:vPerso,depenses:vDepenses,epargne:vEpargne,analyse:vAnalyse}[tab];
  document.getElementById('app').innerHTML=v();
  document.getElementById('nav').innerHTML=TABS.map(function(t){return '<button class="'+(t[0]===tab?'on':'')+'" onclick="go(\''+t[0]+'\')"><b>'+t[1]+'</b>'+t[2]+'</button>'}).join('')}
 var mode='pick',delId=null;
 var cur='main';
 function EMPTY(){return {salaire:0,minVivre:0,commun:[],perso:[],env:[]}}
-function persist(){try{if(mode==='acct')localStorage.setItem('budget-data-'+cur,JSON.stringify(S))}catch(e){}if(mode==='acct'&&!inSync)syncSoon()}
+function persist(){try{if(mode==='acct')localStorage.setItem('budget-data-'+cur,JSON.stringify(S))}catch(e){}if(mode==='acct'&&!inSync){syncSoon();cloudSoon()}}
 var asPct=false,PAL=['#4b2fa3','#fbe28a','#f07fa8','#f4a261','#5fb3f0','#52c28a'];
 function setU(p){asPct=!!p;render()}
 function setSal(v){setS('salaire',v)}
 function pct(v,t){return (t?v/t*100:0).toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})+' %'}
-function hdr(){var m=new Date().toLocaleDateString('fr-FR',{month:'long',year:'numeric'});m=m.charAt(0).toUpperCase()+m.slice(1);return `<div class='hd'><span class='av'>${esc((S.prenom||'?').charAt(0).toUpperCase())}</span><span>Bonjour${S.prenom?' '+esc(S.prenom):''}</span><span class='quit' onclick='swap()'>Changer d’espace</span></div><div class='mp'>${m}</div>${noStore?`<div class='card red'>Le stockage du navigateur est indisponible : tes données ne seront pas conservées.</div>`:''}`}
+function hdr(){var m=new Date().toLocaleDateString('fr-FR',{month:'long',year:'numeric'});m=m.charAt(0).toUpperCase()+m.slice(1);return `<div class='hd'><span class='av'>${esc((S.prenom||'?').charAt(0).toUpperCase())}</span><span>Bonjour${S.prenom?' '+esc(S.prenom):''}</span><span class='quit' onclick='swap()'>Changer d’espace</span></div><div class='mp'>${m}</div>${invBanner()}${noStore?`<div class='card red'>Le stockage du navigateur est indisponible : tes données ne seront pas conservées.</div>`:''}`}
 function pie(it,t){var a=0,st=[];it.forEach(function(s){var b=a+s[1]/t*100;st.push(s[2]+' '+a+'% '+b+'%');a=b});if(a<99.9)st.push('var(--bd) '+a+'% 100%');return `<div class='pie' style='background:conic-gradient(${st.join(',')})'></div>`}
 function leg(it,t,p){return `<div class='lg'>${it.map(function(s){return `<div><span><i class='dot' style='background:${s[2]}'></i>${esc(s[0])}</span><b>${p?pct(s[1],t):fmt(s[1])}</b></div>`}).join('')}</div>`}
 function vEnsemble(){
@@ -240,7 +245,7 @@ function vEnsemble(){
 ${E.length?`<div class='ml'>Total</div><b>${fmt(k.e)}</b><div class='pr'>${pie(E,et)}${leg(E,et,asPct)}</div>`:`<p class='mut'>Aucune enveloppe pour le moment.</p>`}</div>
 <div class='card'><div class='ct'>À venir</div>${items.slice(0,6).map(function(i){return `<div class='row'>${icb(i.nom)}<div class='rt'><b>${esc(i.nom)}</b><div class='mut'>Le ${i.j} du mois</div></div><div class='ra'><b>${fmt(i.m)}</b><br><span class='pill${i.n<=3?' soon':''}'>${i.n===0?'Aujourd’hui':i.n===1?'Demain':'J-'+i.n}</span></div></div>`}).join('')||`<p class='mut'>Aucune charge pour le moment.</p>`}</div>
 <div class='card'><div class='line'><span class='ct' style='margin:0'>Prénom</span><input style='width:130px;text-align:right' placeholder='Ton prénom' value='${esc(S.prenom||'')}' onchange='setPre(this.value)'></div><div class='line'><span class='ct' style='margin:0'>Revenu du mois</span><input type='number' inputmode='decimal' style='width:130px;text-align:right' value='${S.salaire}' onchange='setSal(this.value)'></div></div>
-<div class='card'><div class='ct'>Sauvegarde de mon espace</div><p class='mut' style='margin:0 0 10px'>Garde une copie de ton espace dans un fichier, pour le retrouver si le navigateur oublie tes données.</p><div class='pk'><button class='btn' style='flex:1' onclick='exportP()'>Télécharger</button><label class='btn alt' style='flex:1;text-align:center;cursor:pointer'>Restaurer<input type='file' accept='.json,application/json' style='display:none' onchange='importFile(this,0)'></label></div>${bkMsg?`<p class='mut'>${bkMsg}</p>`:''}</div>`}
+${cloudCard()}<div class='card'><div class='ct'>Sauvegarde de mon espace</div><p class='mut' style='margin:0 0 10px'>Garde une copie de ton espace dans un fichier, pour le retrouver si le navigateur oublie tes données.</p><div class='pk'><button class='btn' style='flex:1' onclick='exportP()'>Télécharger</button><label class='btn alt' style='flex:1;text-align:center;cursor:pointer'>Restaurer<input type='file' accept='.json,application/json' style='display:none' onchange='importFile(this,0)'></label></div>${bkMsg?`<p class='mut'>${bkMsg}</p>`:''}</div>`}
 TABS=[['commun','👥','Communes'],['perso','👤','Perso'],['epargne','🐷','Épargne'],['analyse','📊','Analyse'],['ensemble','🥧','Budget']];
 var CATS=[['Courses','🛒'],['Restau','🍽️'],['Loisirs','🎉'],['Shopping','🛍️'],['Transport','🚗'],['Santé','💊'],['Autre','🧾']];
 function deps(){S.dep=S.dep||[];return S.dep}
@@ -266,9 +271,9 @@ var noStore=false;try{localStorage.setItem('budget-t','1');localStorage.removeIt
 function setPre(v){S.prenom=v.trim();var p=profs();p.forEach(function(x){if(x.id===cur&&S.prenom)x.nom=S.prenom});saveProfs(p);persist();render()}
 function profs(){try{var p=JSON.parse(localStorage.getItem('budget-profiles'));if(Array.isArray(p))return p}catch(e){}return []}
 function saveProfs(p){try{localStorage.setItem('budget-profiles',JSON.stringify(p))}catch(e){}}
-function openP(id){var d=null;try{d=JSON.parse(localStorage.getItem('budget-data-'+id))}catch(e){}S=d&&d.commun?d:EMPTY();cur=id;mode='pick';mode='acct';tab='ensemble';persist();render();window.scrollTo(0,0)}
+function openP(id){var d=null;try{d=JSON.parse(localStorage.getItem('budget-data-'+id))}catch(e){}S=d&&d.commun?d:EMPTY();cur=id;mode='pick';mode='acct';tab='ensemble';persist();render();window.scrollTo(0,0);pollInbox()}
 function addP(){var n=document.getElementById('pn').value.trim();if(!n)return;var p=profs(),id=uid();p.push({id:id,nom:n});saveProfs(p);S=EMPTY();S.prenom=n;cur=id;mode='acct';tab='ensemble';persist();render()}
-var SYNC_URL='',syncing=false,syncT=null,inSync=false;
+var SYNC_URL='https://suivibudget-app-default-rtdb.europe-west1.firebasedatabase.app',syncing=false,syncT=null,inSync=false;
 function fbBase(){var u=SYNC_URL||'';try{u=u||localStorage.getItem('budget-fb')||''}catch(e){}return u.replace(/\/+$/,'')}
 function shr(){return S.sh||(S.sh={on:false,code:'',snap:{},last:'',err:''})}
 function genCode(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r='',b=null;try{b=new Uint8Array(8);crypto.getRandomValues(b)}catch(e){b=null}for(var i=0;i<8;i++)r+=a.charAt(b?b[i]%a.length:Math.floor(Math.random()*a.length));return r}
@@ -312,23 +317,105 @@ async function joinShare(){var c=normCode(document.getElementById('sh-c').value)
   if(!rem||!Object.keys(rem).length)return setSh('Code introuvable.');
   var h=shr();h.on=true;h.code=c;h.snap={};h.err='';S.commun=[];persist();await syncNow();render()}
  catch(e){setSh('Connexion impossible ('+(e&&e.message||'erreur')+').')}}
-function shareCard(){var h=shr(),base=fbBase(),body='';
+setInterval(function(){if(mode==='acct')syncNow()},15000);
+if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',function(){if(!document.hidden&&mode==='acct'){syncNow();cloudSync();pollInbox()}});
+var SECS=['salaire','minVivre','prenom','commun','perso','env','dep','sh','me'],cSync=false,cT=null,vkC={},clM='';
+function h32(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+':'+s.length}
+function secVal(o,s){if(s==='sh'){var h=o.sh||{};return {on:!!h.on,code:h.code||'',snap:h.snap||{}}}return o[s]===undefined?null:o[s]}
+function setSec(o,s,v){if(s==='sh'){var h=o.sh||(o.sh={on:false,code:'',snap:{},last:'',err:''});h.on=!!(v&&v.on);h.code=(v&&v.code)||'';h.snap=(v&&v.snap)||{}}else if(v===null||v===undefined)delete o[s];else o[s]=v}
+function ub64(u){var s='';for(var i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+function b2u(b){var s=atob(b),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function genCodeN(n){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r='',b=null;try{b=new Uint8Array(n);crypto.getRandomValues(b)}catch(e){b=null}for(var i=0;i<n;i++)r+=a.charAt(b?b[i]%a.length:Math.floor(Math.random()*a.length));return r}
+async function getVk(code){if(vkC[code])return vkC[code];var enc=new TextEncoder(),k=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveBits']),b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('budget-vault-v1'),iterations:150000,hash:'SHA-256'},k,512)),id='';for(var i=32;i<48;i++)id+=('0'+b[i].toString(16)).slice(-2);return vkC[code]={id:id,key:await crypto.subtle.importKey('raw',b.slice(0,32),'AES-GCM',false,['encrypt','decrypt'])}}
+async function encP(o,key){var iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,new TextEncoder().encode(JSON.stringify(o)));return {v:1,iv:ub64(iv),d:ub64(new Uint8Array(ct))}}
+async function decP(r,key){var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b2u(r.iv)},key,b2u(r.d));return JSON.parse(new TextDecoder().decode(pt))}
+function payload(SS,c){var d={};SECS.forEach(function(s){d[s]=secVal(SS,s)});return {sm:c.sm,data:d}}
+function cloudSoon(){var c=S&&S.cl;if(!c||!c.on)return;clearTimeout(cT);cT=setTimeout(cloudSync,2000)}
+async function cloudSync(){
+ var SS=S,c=SS&&SS.cl;if(mode!=='acct'||!c||!c.on||!c.code||cSync)return;
+ var base=fbBase();if(!base)return;cSync=true;
+ try{
+  var vk=await getVk(c.code),url=base+'/vault/'+vk.id+'.json',r=await fetch(url);
+  if(!r.ok)throw new Error('lecture '+r.status);
+  var rem=await r.json(),R=null,now=Date.now(),push=false,adopted=false;
+  if(rem&&rem.d)R=await decP(rem,vk.key);
+  c.hs=c.hs||{};c.sm=c.sm||{};
+  SECS.forEach(function(s){var hh=h32(JSON.stringify(secVal(SS,s)));if(c.hs[s]!==hh){c.sm[s]=now;c.hs[s]=hh}});
+  if(!R)push=true;else SECS.forEach(function(s){var Lt=c.sm[s]||0,Rt=(R.sm&&R.sm[s])||0;
+   if(Rt>Lt){setSec(SS,s,R.data[s]);c.sm[s]=Rt;c.hs[s]=h32(JSON.stringify(secVal(SS,s)));adopted=true}else if(Lt>Rt)push=true});
+  if(push){var pr=await fetch(url,{method:'PUT',body:JSON.stringify(await encP(payload(SS,c),vk.key))});if(!pr.ok)throw new Error('écriture '+pr.status)}
+  if(S===SS){c.last=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});var had=!!c.err;c.err='';inSync=true;persist();inSync=false;if((adopted||had)&&canRender())render()}
+ }catch(e){if(S===SS){c.err='Sauvegarde en ligne impossible ('+(e&&e.message||'erreur')+').';if(canRender())render()}}
+ cSync=false
+}
+function clMsg(m){clM=m;render()}
+function togCloud(on){var c=S.cl=S.cl||{on:false,code:'',hs:{},sm:{},last:'',err:''};clM='';
+ if(on){if(!fbBase()){clM='Renseigne d’abord l’adresse de la base en ligne.';render();return}
+  if(!(window.crypto&&crypto.subtle)){clM='Chiffrement indisponible : ouvre la page en HTTPS.';render();return}
+  if(!c.code)c.code=genCodeN(12);c.on=true;c.err='';persist();render();cloudSync().then(function(){if(canRender())render()})}
+ else{c.on=false;c.err='';persist();render()}}
+async function restoreFrom(code,toNew){
+ code=normCode(code);var base=fbBase();
+ if(code.length<12)return clMsg('Code trop court : il compte 12 caractères.');
+ if(!base)return clMsg('Adresse de la base manquante.');
+ if(!(window.crypto&&crypto.subtle))return clMsg('Chiffrement indisponible : ouvre la page en HTTPS.');
+ try{var vk=await getVk(code),r=await fetch(base+'/vault/'+vk.id+'.json');if(!r.ok)throw new Error('lecture '+r.status);var rem=await r.json();
+  if(!rem||!rem.d)return clMsg('Code introuvable.');
+  var R=await decP(rem,vk.key),N=EMPTY();
+  SECS.forEach(function(s){setSec(N,s,R.data[s])});
+  N.cl={on:true,code:code,hs:{},sm:R.sm||{},last:'',err:''};SECS.forEach(function(s){N.cl.hs[s]=h32(JSON.stringify(secVal(N,s)))});
+  if(toNew){var p=profs(),id=uid();p.push({id:id,nom:N.prenom||'Mon espace'});saveProfs(p);cur=id}
+  clM='';S=N;mode='acct';tab='ensemble';persist();render()
+ }catch(e){clMsg('Impossible de restaurer ('+(e&&e.message||'code ou données invalides')+').')}}
+function cloudCard(){var c=S.cl||{},base=fbBase(),h=`<div class='card'><div class='top' style='justify-content:space-between'><div><div class='ct' style='margin:0'>Sauvegarde en ligne automatique</div><div class='mut'>Retrouve tout sur n’importe quel appareil</div></div><label class='sw'><input type='checkbox' ${c.on?'checked':''} onchange='togCloud(this.checked)'><span></span></label></div>`;
+ if(!base)h+=`<p class='mut' style='margin-top:10px'>Colle une seule fois l’adresse de ta base en ligne :</p><div class='pk'><input id='sh-u' placeholder='https://…firebasedatabase.app'><button class='btn' onclick='saveFb()'>OK</button></div>`;
+ else if(c.on)h+=`<div class='mut' style='margin-top:10px'>Ton code personnel</div><div class='code'>${esc(c.code.replace(/(.{4})/g,'$1 ').trim())}</div><p class='mut' style='margin:0'>Garde-le précieusement : sans lui, tes données en ligne sont illisibles, même pour moi. ${c.last?'Sauvegardé à '+c.last+'.':'Sauvegarde en cours…'}</p>`;
+ else h+=`<div class='mut' style='margin-top:10px'>Déjà un code ?</div><div class='pk'><input id='cl-c' placeholder='Code personnel'><button class='btn' onclick='restoreFrom(document.getElementById("cl-c").value,0)'>Retrouver</button></div>`;
+ return h+(clM?`<p class='neg' style='margin:8px 0 0'>${esc(clM)}</p>`:'')+(c.err?`<p class='neg' style='margin:8px 0 0'>${esc(c.err)}</p>`:'')+`</div>`}
+setInterval(function(){if(mode==='acct')cloudSync()},15000);
+var ivM='',ivOk=false,invs={};
+function fmtId(c){return String(c||'').replace(/(.{4})/g,'$1 ').trim()}
+function myId(){if(!S.me){S.me=genCodeN(8);persist()}return S.me}
+function ivMsg(m,ok){ivM=m;ivOk=!!ok;render()}
+async function pollInbox(){var SS=S;if(mode!=='acct'||!SS||!SS.me)return;var base=fbBase();if(!base)return;
+ try{var r=await fetch(base+'/inbox/'+SS.me+'.json');if(!r.ok)return;var o=(await r.json())||{};if(S!==SS)return;var a=JSON.stringify(o),b=JSON.stringify(invs);invs=o;if(a!==b&&canRender())render()}catch(e){}}
+async function sendInvite(){var h=shr(),to=normCode(document.getElementById('iv-id').value),base=fbBase();
+ if(!h.on||!h.code)return ivMsg('Active d’abord le partage.');
+ if(to.length!==8)return ivMsg('Identifiant invalide : il compte 8 caractères.');
+ if(to===S.me)return ivMsg('C’est ton propre identifiant.');
+ try{var r=await fetch(base+'/inbox/'+to+'/'+genCodeN(8)+'.json',{method:'PUT',body:JSON.stringify({from:S.prenom||'Quelqu’un',code:h.code,t:Date.now()})});
+  if(!r.ok)throw new Error('écriture '+r.status);ivMsg('Invitation envoyée à '+fmtId(to)+'. Elle doit l’accepter dans son appli.',1)}
+ catch(e){ivMsg('Envoi impossible ('+(e&&e.message||'erreur')+').')}}
+async function delInv(i){try{await fetch(fbBase()+'/inbox/'+S.me+'/'+i+'.json',{method:'DELETE'})}catch(e){}delete invs[i]}
+async function acceptInv(i){var v=invs[i],base=fbBase();if(!v)return;var code=normCode(v.code);
+ if(code.length!==8){await delInv(i);return ivMsg('Invitation invalide.')}
+ try{var r=await fetch(base+'/shared/'+code+'/items.json');if(!r.ok)throw new Error('lecture '+r.status);var rem=await r.json();
+  if(!rem||!Object.keys(rem).length){await delInv(i);return ivMsg('Invitation expirée : le partage a été arrêté.')}
+  var h=shr();h.on=true;h.code=code;h.snap={};h.err='';S.commun=[];persist();await syncNow();await delInv(i);
+  ivMsg('Charges communes de '+(v.from||'ton partenaire')+' rejointes.',1)}
+ catch(e){ivMsg('Impossible d’accepter ('+(e&&e.message||'erreur')+').')}}
+function refuseInv(i){delInv(i).then(function(){render()})}
+function invBanner(){var k=Object.keys(invs||{});if(!k.length)return '';return k.map(function(i){var v=invs[i]||{};return `<div class='card' style='border:2px solid var(--c1)'><div class='ct'>Invitation de ${esc(v.from||'?')}</div><p class='mut' style='margin:0 0 10px'>Partager les charges communes. Accepter remplace tes charges communes actuelles.</p><div class='pk'><button class='btn' style='flex:1' data-i='${esc(i)}' onclick='acceptInv(this.dataset.i)'>Accepter</button><button class='btn alt' style='flex:1' data-i='${esc(i)}' onclick='refuseInv(this.dataset.i)'>Refuser</button></div></div>`}).join('')}
+async function refreshAll(){var b=document.getElementById('rfb');if(b&&b.classList)b.classList.add('spin');
+ try{await Promise.all([syncNow(),cloudSync(),pollInbox()])}catch(e){}
+ if(b&&b.classList)b.classList.remove('spin');if(canRender())render()}
+function shareCard(){var h=shr(),base=fbBase(),me=myId(),body='';
  var head=`<div class='card'><div class='top' style='justify-content:space-between'><div><div class='ct' style='margin:0'>Partager avec ma partenaire</div><div class='mut'>Seulement les charges communes</div></div><label class='sw'><input type='checkbox' ${h.on?'checked':''} onchange='togShare(this.checked)'><span></span></label></div>`;
  if(!base)body=`<p class='mut' style='margin-top:10px'>Colle une seule fois l’adresse de ta base en ligne :</p><div class='pk'><input id='sh-u' placeholder='https://…firebasedatabase.app'><button class='btn' onclick='saveFb()'>OK</button></div>`;
- else if(h.on)body=`<div class='mut' style='margin-top:10px'>Ton code de partage</div><div class='code'>${esc(h.code.slice(0,4)+'-'+h.code.slice(4))}</div><p class='mut' style='margin:0'>Donne ce code à ta partenaire. ${h.last?'Synchronisé à '+h.last+'.':'Synchronisation en cours…'}</p>`;
- else body=`<div class='mut' style='margin-top:10px'>Tu as reçu un code ?</div><div class='pk'><input id='sh-c' placeholder='Code de partage'><button class='btn' onclick='joinShare()'>Rejoindre</button></div><p class='mut' style='margin:0'>Tes charges communes actuelles seront remplacées par celles du code.</p>`;
- return head+body+(h.err?`<p class='neg' style='margin:8px 0 0'>${esc(h.err)}</p>`:'')+`</div>`}
-setInterval(function(){if(mode==='acct')syncNow()},15000);
-if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',function(){if(!document.hidden&&mode==='acct')syncNow()});
+ else if(h.on)body=`<div class='mut' style='margin-top:10px'>Invite ta partenaire avec son identifiant</div><div class='pk'><input id='iv-id' placeholder='Son identifiant'><button class='btn' onclick='sendInvite()'>Inviter</button></div><p class='mut' style='margin:0'>${h.last?'Synchronisé à '+h.last+'.':'Synchronisation en cours…'}</p>`;
+ else body=`<p class='mut' style='margin:10px 0 0'>Active le partage, puis invite ta partenaire avec son identifiant. Si elle t’a invité, l’invitation apparaît ici.</p>`;
+ var mine=`<div class='mut' style='margin-top:14px'>Mon identifiant (à donner pour recevoir une invitation)</div><div class='code' style='font-size:20px'>${esc(fmtId(me))}</div>`;
+ return invBanner()+head+body+mine+(ivM?`<p class='${ivOk?'pos':'neg'}' style='margin:8px 0 0'>${esc(ivM)}</p>`:'')+(h.err?`<p class='neg' style='margin:8px 0 0'>${esc(h.err)}</p>`:'')+`</div>`}
+setInterval(function(){if(mode==='acct')pollInbox()},15000);
 var bkMsg='';
-function exportP(){try{var b=new Blob([JSON.stringify({v:1,nom:S.prenom||'',data:S})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='budget-'+(S.prenom||'espace')+'.json';document.body.appendChild(a);a.click();a.remove();bkMsg='Fichier de sauvegarde créé.'}catch(e){bkMsg='Téléchargement impossible ici.'}render()}
+function exportP(){try{var b=new Blob([JSON.stringify({v:1,nom:S.prenom||'',data:Object.assign({},S,{cl:undefined})})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='budget-'+(S.prenom||'espace')+'.json';document.body.appendChild(a);a.click();a.remove();bkMsg='Fichier de sauvegarde créé.'}catch(e){bkMsg='Téléchargement impossible ici.'}render()}
 function importFile(inp,toNew){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result),d=o.data||o;if(!d||!Array.isArray(d.commun))throw 0;d.perso=d.perso||[];d.env=d.env||[];d.dep=d.dep||[];
  if(toNew){var p=profs(),id=uid();p.push({id:id,nom:d.prenom||o.nom||'Espace restauré'});saveProfs(p);cur=id}
  S=d;mode='acct';tab='ensemble';bkMsg='Espace restauré.';persist();render()}catch(e){bkMsg='Fichier non valide.';render()}};r.readAsText(f)}
 function swap(){mode='pick';delId=null;render()}
 function askDel(id){delId=delId===id?null:id;render()}
 function doDel(id){saveProfs(profs().filter(function(x){return x.id!==id}));try{localStorage.removeItem('budget-data-'+id)}catch(e){}delId=null;render()}
-function vPick(){var P=profs();return `<div class='login'><div class='logo'>💶</div><h1>Mon budget</h1><p class='sub'>${P.length?'Qui es-tu ?':'Crée ton espace pour commencer'}</p>${noStore?`<p class='neg'>Le stockage du navigateur est indisponible : les espaces ne seront pas conservés.</p>`:''}${P.map(function(p){return delId===p.id?`<div class='pk'><span style='flex:1;text-align:left'>Supprimer l’espace de <b>${esc(p.nom)}</b> ?</span><button class='btn' style='background:#e5484d' data-i='${p.id}' onclick='doDel(this.dataset.i)'>Oui</button><button class='btn alt' data-i='${p.id}' onclick='askDel(this.dataset.i)'>Non</button></div>`:`<div class='pk'><button class='btn alt pkb' data-i='${p.id}' onclick='openP(this.dataset.i)'><span class='av'>${esc(p.nom.charAt(0).toUpperCase())}</span>${esc(p.nom)}</button><button class='x' data-i='${p.id}' onclick='askDel(this.dataset.i)' aria-label='Supprimer'>×</button></div>`}).join('')}<div class='pk' style='margin-top:16px'><input id='pn' placeholder='${P.length?'Ajouter une personne':'Ton prénom'}' onkeydown='if(event.key=="Enter")addP()'><button class='btn' onclick='addP()'>OK</button></div><div class='pk' style='margin-top:18px'><label class='btn alt' style='flex:1;text-align:center;cursor:pointer'>Restaurer depuis un fichier<input type='file' accept='.json,application/json' style='display:none' onchange='importFile(this,1)'></label></div>${bkMsg?`<p class='mut'>${bkMsg}</p>`:''}</div>`}
+function vPick(){var P=profs();return `<div class='login'><div class='logo'>💶</div><h1>Mon budget</h1><p class='sub'>${P.length?'Qui es-tu ?':'Crée ton espace pour commencer'}</p>${noStore?`<p class='neg'>Le stockage du navigateur est indisponible : les espaces ne seront pas conservés.</p>`:''}${P.map(function(p){return delId===p.id?`<div class='pk'><span style='flex:1;text-align:left'>Supprimer l’espace de <b>${esc(p.nom)}</b> ?</span><button class='btn' style='background:#e5484d' data-i='${p.id}' onclick='doDel(this.dataset.i)'>Oui</button><button class='btn alt' data-i='${p.id}' onclick='askDel(this.dataset.i)'>Non</button></div>`:`<div class='pk'><button class='btn alt pkb' data-i='${p.id}' onclick='openP(this.dataset.i)'><span class='av'>${esc(p.nom.charAt(0).toUpperCase())}</span>${esc(p.nom)}</button><button class='x' data-i='${p.id}' onclick='askDel(this.dataset.i)' aria-label='Supprimer'>×</button></div>`}).join('')}<div class='pk' style='margin-top:16px'><input id='pn' placeholder='${P.length?'Ajouter une personne':'Ton prénom'}' onkeydown='if(event.key=="Enter")addP()'><button class='btn' onclick='addP()'>OK</button></div><div class='pk' style='margin-top:18px'><label class='btn alt' style='flex:1;text-align:center;cursor:pointer'>Restaurer depuis un fichier<input type='file' accept='.json,application/json' style='display:none' onchange='importFile(this,1)'></label></div>${fbBase()?`<div class='pk' style='margin-top:14px'><input id='rc' placeholder='Retrouver avec mon code personnel'><button class='btn' onclick='restoreFrom(document.getElementById("rc").value,1)'>OK</button></div>`:`<div class='pk' style='margin-top:14px'><input id='sh-u' placeholder='Adresse de la base en ligne (https://…)'><button class='btn' onclick='saveFb()'>OK</button></div>`}${clM?`<p class='neg'>${esc(clM)}</p>`:''}${bkMsg?`<p class='mut'>${bkMsg}</p>`:''}</div>`}
 (function(){if(profs().length)return;var d=null,id='main';try{d=JSON.parse(localStorage.getItem('budget-data-main'))}catch(e){}
  if(!d||!d.commun){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('budget-data-')===0){var t=JSON.parse(localStorage.getItem(k));if(t&&t.commun){d=t;id=k.slice(12);break}}}}catch(e){}}
  if(d&&d.commun)saveProfs([{id:id,nom:d.prenom||'Moi'}])})();
